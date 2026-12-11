@@ -237,6 +237,7 @@ function renderCharts() {
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: animDur },
+		layout: { padding: { left: 4, right: 44, top: 6, bottom: 4 } },
         layout: { padding: { right: 44, top: 6, bottom: 4 } },
         onHover: (evt, elems) => { evt.native.target.style.cursor = elems.length ? "pointer" : "default"; },
         onClick: (evt, elems) => {
@@ -258,8 +259,8 @@ function renderCharts() {
         scales: variant === "bar"
           ? {
               x: { min: 0, max: 100, grid: { color: "#eef2f6" }, ticks: { stepSize: 20, color: "#64748b", callback: v => v + "%" } },
-              y: { grid: { display: false }, ticks: { color: "#1f2937", font: { size: 12.5, weight: "600" }, padding: 6 } }
-            }
+              y: {afterFit: scale => { scale.width = Math.max(scale.width, 155); }, grid: { display: false }, ticks: { color: "#1f2937", font: { size: 12.5, weight: "600" }, padding: 6 }
+			  }
           : variant === "bubble"
             ? {
                 x: { min: 0, max: 110, grid: { color: "#eef2f6" }, ticks: { callback: v => v + "%" } },
@@ -268,7 +269,8 @@ function renderCharts() {
             : {
                 x: { grid: { display: false }, ticks: { color: "#1f2937", font: { size: 11.5 } } },
                 y: { min: 0, max: 100, grid: { color: "#eef2f6" }, ticks: { callback: v => v + "%" } }
-              },
+              }, 
+		       		  
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -280,12 +282,13 @@ function renderCharts() {
             }
           },
           datalabels: {
-            anchor: "center",
-            align: "center",
-            color: "#fff",
-            font: { weight: "bold", size: 12 },
-            formatter: (v, ctx) => `${rCounts[ctx.dataIndex]} ПЗ (${v}%)`
-          }
+		    anchor: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "center" : "end"),
+		    align: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "center" : "right"),
+		    offset: 4,
+		    color: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "#fff" : "#334155"),
+		    font: { weight: "bold", size: 12 },
+		    formatter: (v, ctx) => `${rCounts[ctx.dataIndex]} ПЗ (${v}%)`
+		  }
         }
       }
     });
