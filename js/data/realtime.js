@@ -1,28 +1,20 @@
 /**
  * realtime.js — підписка Supabase Realtime на зміни таблиць.
- *
- * Після INSERT/UPDATE/DELETE з боку іншого користувача
- * schedulePartialRefresh підтягує лише зачеплені дані (debounce 600 мс).
- * Якщо відкрита модалка редагування — лише сповіщення, без тихого перезапису форми.
  */
 
-/** Таймери debounce окремо для кожної таблиці. */
 const partialTimers = {};
 
-/**
- * Планує часткове оновлення після події Realtime.
- * @param {"ports"|"port_facilities"|"inspections"|"vessels_annual_stats"} table
- */
 function schedulePartialRefresh(table) {
   clearTimeout(partialTimers[table]);
   partialTimers[table] = setTimeout(async () => {
     if (!sb) return;
 
-    // Не перезаписуємо state під час відкритої форми — користувач може втратити введене
     if (document.querySelector(".modal.show")) {
       notify("База оновилася іншим користувачем. Натисніть «Оновити» після завершення редагування");
       return;
     }
+
+    const facTable = typeof FACILITIES_TABLE !== "undefined" ? FACILITIES_TABLE : "ps_port_facilities";
 
     try {
       if (table === "ports") {
@@ -35,23 +27,46 @@ function schedulePartialRefresh(table) {
         populateFilters();
         renderDashboard();
         renderFacilities();
-      } else if (table === "port_facilities") {
+      } else if (table === "port_facilities" || table === facTable) {
         const fRes = await sb.from("v_port_facilities_analytics").select("*").order("port_id").order("code");
         if (!fRes.error) state.facilities = fRes.data;
         populateFilters();
         renderDashboard();
         renderFacilities();
       } else if (table === "inspections") {
-        const [iRes, fRes] = await Promise.all([
+        const [iResRaw, fRes] = await Promise.all([
           sb.from("inspections")
-            .select(\*, ${FACILITIES_TABLE}(name, ports(port_name))`)
-            iRes.data.map(x => ({ ...x, port_facilities: x[FACILITIES_TABLE] || null }))`
+            .select(`*, ${facTable}(name, ports(port_name))`)
             .order("inspection_year", { ascending: false })
             .order("id", { ascending: false }),
           sb.from("v_port_facilities_analytics").select("*").order("port_id").order("code")
         ]);
-        if (!iRes.error) state.inspections = iRes.data;
+
+        let iRes = iResRaw;
+        if (iRes.error) {
+          iRes = await sb.from("inspections")
+            .select("*")
+            .order("inspection_year", { ascending: false })
+            .order("id", { ascending: false });
+        }
+
         if (!fRes.error) state.facilities = fRes.data;
+        if (!iRes.error) {
+          const facByCode = new Map(state.facilities.map(f => [f.code, f]));
+          const portById = new Map(state.ports.map(p => [p.id, p]));
+          state.inspections = (iRes.data || []).map(ins => {
+            const rel = ins[facTable] || ins.port_facilities;
+            if (rel) return { ...ins, port_facilities: rel };
+            const fac = facByCode.get(ins.facility_code);
+            const p = fac ? portById.get(fac.port_id) : null;
+            return {
+              ...ins,
+              port_facilities: fac
+                ? { name: fac.name || "", ports: { port_name: fac.port_name || p?.port_name || "" } }
+                : null
+            };
+          });
+        }
         populateFilters();
         renderDashboard();
         renderFacilities();
@@ -72,18 +87,15 @@ function schedulePartialRefresh(table) {
   }, 600);
 }
 
-/**
- * Створює (або пересоздає) канал Realtime на 4 основні таблиці.
- * Викликається після успішного initClient.
- */
 function setupRealtime() {
   if (!sb) return;
+  const facTable = typeof FACILITIES_TABLE !== "undefined" ? FACILITIES_TABLE : "ps_port_facilities";
   if (realtimeChannel) {
     sb.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }
   realtimeChannel = sb.channel("db-sync-partial")
-    .on("postgres_changes", table: FACILITIES_TABLE,
+    .on("postgres_changes", { event: "*", schema: "public", table: facTable },
       () => schedulePartialRefresh("port_facilities"))
     .on("postgres_changes", { event: "*", schema: "public", table: "inspections" },
       () => schedulePartialRefresh("inspections"))
