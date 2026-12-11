@@ -36,7 +36,7 @@ async function applyBulkField(field, selectId) {
   if (!(await uiConfirm(`Змінити «${label}» на «${val}» для ${codes.length} обраних ПЗ?`))) return;
   setLoading(true, `Масове оновлення (${codes.length})…`);
   const payload = { [field]: val, updated_at: new Date().toISOString(), updated_by: getOperator() };
-  const { ok, fail } = await runBatched(codes, c => sb.from("port_facilities").update(payload).eq("code", c));
+  const { ok, fail } = await runBatched(codes, c => sb.from(FACILITIES_TABLE).update(payload).eq("code", c));
   setLoading(false); document.getElementById(selectId).value = "";
   if (fail) notify(`Оновлено ${ok}, помилок: ${fail}`, true); else notify(`Оновлено ${ok} ПЗ`);
   loadAll(true);
@@ -53,7 +53,7 @@ async function applyBulkDate() {
   if (!(await uiConfirm(msg))) return;
   setLoading(true, `Оновлення дат (${codes.length})…`);
   const payload = { [field]: val, updated_at: new Date().toISOString(), updated_by: getOperator() };
-  const { ok, fail } = await runBatched(codes, c => sb.from("port_facilities").update(payload).eq("code", c));
+  const { ok, fail } = await runBatched(codes, c => sb.from(FACILITIES_TABLE).update(payload).eq("code", c));
   setLoading(false);
   if (fail) notify(`Оновлено ${ok}, помилок: ${fail}`, true); else notify(`Дату оновлено для ${ok} ПЗ`);
   loadAll(true);
@@ -69,7 +69,7 @@ async function applyBulkDelete() {
   if (!deletable.length) return uiAlert("Жодне з обраних ПЗ не можна видалити, оскільки по них є записи перевірок.", "Видалення неможливе");
   const extra = withInsp.length ? `\n\n(${withInsp.length} ПЗ із перевірками будуть пропущені.)` : "";
   if (!(await uiConfirm(`Видалити ${deletable.length} ПЗ без перевірок?${extra}`, "Масове видалення", "btn-danger", "Видалити"))) return;
-  setLoading(true, "Видалення…"); const { ok, fail } = await runBatched(deletable, c => sb.from("port_facilities").delete().eq("code", c));
+  setLoading(true, "Видалення…"); const { ok, fail } = await runBatched(deletable, c => sb.from(FACILITIES_TABLE).delete().eq("code", c));
   setLoading(false); clearFacilitySelection();
   if (fail) notify(`Видалено ${ok}, помилок: ${fail}`, true); else notify(`Видалено ${ok} ПЗ`);
   loadAll(true);
