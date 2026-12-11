@@ -44,7 +44,8 @@ function schedulePartialRefresh(table) {
       } else if (table === "inspections") {
         const [iRes, fRes] = await Promise.all([
           sb.from("inspections")
-            .select("*, port_facilities(name, ports(port_name))")
+            .select(\*, ${FACILITIES_TABLE}(name, ports(port_name))`)
+            iRes.data.map(x => ({ ...x, port_facilities: x[FACILITIES_TABLE] || null }))`
             .order("inspection_year", { ascending: false })
             .order("id", { ascending: false }),
           sb.from("v_port_facilities_analytics").select("*").order("port_id").order("code")
@@ -82,7 +83,7 @@ function setupRealtime() {
     realtimeChannel = null;
   }
   realtimeChannel = sb.channel("db-sync-partial")
-    .on("postgres_changes", { event: "*", schema: "public", table: "port_facilities" },
+    .on("postgres_changes", table: FACILITIES_TABLE,
       () => schedulePartialRefresh("port_facilities"))
     .on("postgres_changes", { event: "*", schema: "public", table: "inspections" },
       () => schedulePartialRefresh("inspections"))
