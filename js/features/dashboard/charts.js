@@ -199,7 +199,6 @@ function renderCharts() {
   if (readyCanvas) {
     destroyDashChart("readiness");
     const nAct = activeOp.length || 1;
-    const pct = arr => Math.round((arr.length / nAct) * 100);
     const readinessChecks = [
       { label: "Чинна ООПЗ", altLabel: "Без чинної ООПЗ (діючі)", fn: x => x.days_to_oopz_expiry !== null && x.days_to_oopz_expiry >= 0 },
       { label: "Чинний ПОПЗ", altLabel: "Без чинного ПОПЗ (діючі)", fn: x => x.days_to_popz_expiry !== null && x.days_to_popz_expiry >= 0 },
@@ -237,8 +236,7 @@ function renderCharts() {
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: animDur },
-		layout: { padding: { left: 4, right: 44, top: 6, bottom: 4 } },
-        layout: { padding: { right: 44, top: 6, bottom: 4 } },
+        layout: { padding: { left: 4, right: 44, top: 6, bottom: 4 } },
         onHover: (evt, elems) => { evt.native.target.style.cursor = elems.length ? "pointer" : "default"; },
         onClick: (evt, elems) => {
           if (!elems.length || typeof jumpToFacilities !== "function") return;
@@ -259,8 +257,12 @@ function renderCharts() {
         scales: variant === "bar"
           ? {
               x: { min: 0, max: 100, grid: { color: "#eef2f6" }, ticks: { stepSize: 20, color: "#64748b", callback: v => v + "%" } },
-              y: {afterFit: scale => { scale.width = Math.max(scale.width, 155); }, grid: { display: false }, ticks: { color: "#1f2937", font: { size: 12.5, weight: "600" }, padding: 6 }
-			  }
+              y: {
+                afterFit: scale => { scale.width = Math.max(scale.width, 155); },
+                grid: { display: false },
+                ticks: { color: "#1f2937", font: { size: 12.5, weight: "600" }, padding: 6 }
+              }
+            }
           : variant === "bubble"
             ? {
                 x: { min: 0, max: 110, grid: { color: "#eef2f6" }, ticks: { callback: v => v + "%" } },
@@ -269,8 +271,7 @@ function renderCharts() {
             : {
                 x: { grid: { display: false }, ticks: { color: "#1f2937", font: { size: 11.5 } } },
                 y: { min: 0, max: 100, grid: { color: "#eef2f6" }, ticks: { callback: v => v + "%" } }
-              }, 
-		       		  
+              },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -282,13 +283,13 @@ function renderCharts() {
             }
           },
           datalabels: {
-		    anchor: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "center" : "end"),
-		    align: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "center" : "right"),
-		    offset: 4,
-		    color: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "#fff" : "#334155"),
-		    font: { weight: "bold", size: 12 },
-		    formatter: (v, ctx) => `${rCounts[ctx.dataIndex]} ПЗ (${v}%)`
-		  }
+            anchor: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "center" : "end"),
+            align: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "center" : "right"),
+            offset: 4,
+            color: ctx => (Number(ctx.dataset.data[ctx.dataIndex] || 0) >= 25 ? "#fff" : "#334155"),
+            font: { weight: "bold", size: 12 },
+            formatter: (v, ctx) => `${rCounts[ctx.dataIndex]} ПЗ (${v}%)`
+          }
         }
       }
     });
@@ -414,15 +415,7 @@ function renderExecutiveCharts() {
   if (canvas) {
     destroyDashChart("execRisk");
 
-  const riskPredicates = [
-      s => s === 0,
-      s => s >= 1 && s <= 49,
-      s => s >= 50 && s <= 74,
-      s => s >= 75
-    ];
-  
-	   
-	const activeOp = (Array.isArray(state.facilities) ? state.facilities : []).filter(x => x && x.is_active_operational);
+    const activeOp = (Array.isArray(state.facilities) ? state.facilities : []).filter(x => x && x.is_active_operational);
     const scores = activeOp.map(x => calcRiskInfo(x).score);
 
     const cNone = scores.filter(s => s === 0).length;
@@ -443,7 +436,14 @@ function renderExecutiveCharts() {
       "Критичний (75+)"
     ];
 
-      const jumpToRiskBucket = idx => {
+    const riskPredicates = [
+      s => s === 0,
+      s => s >= 1 && s <= 49,
+      s => s >= 50 && s <= 74,
+      s => s >= 75
+    ];
+
+    const jumpToRiskBucket = idx => {
       const pred = riskPredicates[idx];
       if (!pred || typeof jumpToFacilities !== "function") return;
       const codes = new Set(activeOp.filter(x => pred(calcRiskInfo(x).score)).map(x => x.code));
@@ -451,8 +451,8 @@ function renderExecutiveCharts() {
         sort: "RISK",
         custom: { label: `Risk Score: ${labels[idx]} (${codes.size} ПЗ)`, codes }
       });
-    };	
-	  
+    };
+
     const variant = window.PSMChartSwitcher
       ? window.PSMChartSwitcher.getSavedChartType("execRisk", "bar", ["bar", "doughnut", "bubble"])
       : "bar";
@@ -476,7 +476,7 @@ function renderExecutiveCharts() {
           maintainAspectRatio: false,
           onClick: (evt, elements) => {
             if (!elements.length) return;
-			const idx = Math.round(elements[0].element?.$context?.parsed?.y ?? elements[0].index);
+            const idx = Math.round(elements[0].element?.$context?.parsed?.y ?? elements[0].index);
             jumpToRiskBucket(idx);
           },
           scales: {
@@ -676,7 +676,7 @@ function renderExecHorizonCharts() {
     });
   }
 
-const typeCanvas = document.getElementById("execDocTypeChart");
+  const typeCanvas = document.getElementById("execDocTypeChart");
   if (typeCanvas) {
     destroyDashChart("execDocType");
     if (window.PSMChartSwitcher?.mountChartSwitchers) {
