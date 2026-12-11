@@ -17,7 +17,7 @@ async function applyGisisImport() {
   const toSave = gisisPreviewRows.filter(r => r.checked); if (!toSave.length) return;
   document.getElementById("btnApplyGisis").disabled = true; setLoading(true, "Оновлення ГІСІС…");
   const nowIso = new Date().toISOString(), op = getOperator();
-  const { ok, fail } = await runBatched(toSave, r => sb.from("port_facilities").update({
+  const { ok, fail } = await runBatched(toSave, r => sb.from(FACILITIES_TABLE).update({
     gisis_popz_expiry_date: nullIfEmpty(r.newDate),
     officers_gisis_status: nullIfEmpty(r.newOffStatus),
     head_gisis_status: nullIfEmpty(r.newHeadStatus),
