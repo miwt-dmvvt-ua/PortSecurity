@@ -13,6 +13,25 @@ function updateSyncLabels(fromCacheAt = null) {
   if (prtEl) prtEl.textContent = new Date().toLocaleString("uk-UA");
 }
 
+async function selectRaw(queryBuilder) {
+  try {
+    const res = await queryBuilder;
+    if (res.error) {
+      console.warn("safeSelect:", res.error.message || res.error);
+      return { data: [], error: res.error };
+    }
+    return { data: res.data || [], error: null };
+  } catch (e) {
+    console.warn("safeSelect exception:", e);
+    return { data: [], error: e };
+  }
+}
+
+async function safeSelect(queryBuilder) {
+  const res = await selectRaw(queryBuilder);
+  return res.data;
+}
+
 async function safeSelect(queryBuilder) {
   try {
     const res = await queryBuilder;
