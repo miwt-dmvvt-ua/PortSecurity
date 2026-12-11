@@ -23,3 +23,8 @@ const FAC_COLUMNS = [
   [13, "Остання перевірка"],
   [14, "Коментарі"]
 ];
+
+/**
+* Додаємо константу імені таблиці:
+*/
+const FACILITIES_TABLE = "ps_port_facilities";
