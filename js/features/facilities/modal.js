@@ -96,7 +96,7 @@ async function saveFacility() {
 
   if (!isNewFacility) {
     try {
-      const { data: fresh } = await sb.from("port_facilities").select("updated_at, updated_by").eq("code", payload.code).single();
+      const { data: fresh } = await sb.from(FACILITIES_TABLE).select("updated_at, updated_by").eq("code", payload.code).single();
       if (fresh?.updated_at && editingFacilityUpdatedAt && fresh.updated_at !== editingFacilityUpdatedAt) {
         const who = fresh.updated_by ? ` (${fresh.updated_by})` : "", when = new Date(fresh.updated_at).toLocaleString("uk-UA");
         if (!(await uiConfirm(`Запис ${payload.code} вже змінили${who} о ${when}.\n\nПерезаписати своїми даними?`, "Конфлікт одночасного редагування", "btn-warning", "Перезаписати"))) {
@@ -107,7 +107,7 @@ async function saveFacility() {
   }
 
   setLoading(true, "Збереження…");
-  const { error } = isNewFacility ? await sb.from("port_facilities").insert(payload) : await sb.from("port_facilities").update(payload).eq("code", payload.code);
+  const { error } = isNewFacility ? await sb.from(FACILITIES_TABLE).insert(payload) : await sb.from(FACILITIES_TABLE).update(payload).eq("code", payload.code);
   setLoading(false);
   if (error) return notify("Помилка: " + error.message, true);
   bootstrap.Modal.getInstance(document.getElementById("facilityModal")).hide();
@@ -121,7 +121,7 @@ async function deleteFacility() {
   const code = document.getElementById("fCode").value.trim();
   if (!(await uiConfirm(`Видалити чернетку ПЗ ${code}? Дію неможливо скасувати.`, "Видалення ПЗ", "btn-danger", "Видалити"))) return;
   setLoading(true, "Видалення…");
-  const { error } = await sb.from("port_facilities").delete().eq("code", code);
+  const { error } = await sb.from(FACILITIES_TABLE).delete().eq("code", code);
   setLoading(false);
   if (error) return notify("Неможливо видалити: " + error.message, true);
   bootstrap.Modal.getInstance(document.getElementById("facilityModal")).hide();
