@@ -420,15 +420,7 @@ function renderExecutiveCharts() {
       s => s >= 50 && s <= 74,
       s => s >= 75
     ];
-    const jumpToRiskBucket = idx => {
-      const pred = riskPredicates[idx];
-      if (!pred || typeof jumpToFacilities !== "function") return;
-      const codes = new Set(activeOp.filter(x => pred(calcRiskInfo(x).score)).map(x => x.code));
-      jumpToFacilities({
-        sort: "RISK",
-        custom: { label: `Risk Score: ${labels[idx]} (${codes.size} ПЗ)`, codes }
-      });
-    };	  
+  
 	   
 	const activeOp = (Array.isArray(state.facilities) ? state.facilities : []).filter(x => x && x.is_active_operational);
     const scores = activeOp.map(x => calcRiskInfo(x).score);
@@ -451,6 +443,16 @@ function renderExecutiveCharts() {
       "Критичний (75+)"
     ];
 
+      const jumpToRiskBucket = idx => {
+      const pred = riskPredicates[idx];
+      if (!pred || typeof jumpToFacilities !== "function") return;
+      const codes = new Set(activeOp.filter(x => pred(calcRiskInfo(x).score)).map(x => x.code));
+      jumpToFacilities({
+        sort: "RISK",
+        custom: { label: `Risk Score: ${labels[idx]} (${codes.size} ПЗ)`, codes }
+      });
+    };	
+	  
     const variant = window.PSMChartSwitcher
       ? window.PSMChartSwitcher.getSavedChartType("execRisk", "bar", ["bar", "doughnut", "bubble"])
       : "bar";
