@@ -12,11 +12,38 @@ CREATE TABLE IF NOT EXISTS public.gisis_import_log (
   error_count     integer NOT NULL DEFAULT 0
 );
 
-CREATE INDEX IF NOT EXISTS idx_facilities_port_code ON public.port_facilities (port_id, code);
-CREATE INDEX IF NOT EXISTS idx_facilities_dates ON public.port_facilities (act_expiry_date, oopz_expiry_date, popz_expiry_date);
 CREATE INDEX IF NOT EXISTS idx_inspections_code_year ON public.inspections (facility_code, inspection_year DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_record_time ON public.audit_log (record_id, changed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_gisis_log_time ON public.gisis_import_log (imported_at DESC);
+
+CREATE OR REPLACE FUNCTION public.trg_set_operator_stamp()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE jwt_email text;
+BEGIN
+  jwt_email := COALESCE(auth.jwt() ->> 'email', NULL);
+  NEW.updated_at := now();
+  IF jwt_email IS NOT NULL THEN NEW.updated_by := jwt_email; END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- Індекси, RLS і тригер на public.port_facilities застосовуються лише тоді,
+-- коли це таблиця PortSecurity (має колонку port_id), а не таблиця іншого проєкту.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'port_facilities' AND column_name = 'port_id'
+  ) THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_facilities_port_code ON public.port_facilities (port_id, code)';
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_facilities_dates ON public.port_facilities (act_expiry_date, oopz_expiry_date, popz_expiry_date)';
+    EXECUTE 'ALTER TABLE public.port_facilities ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "auth_all_facilities" ON public.port_facilities';
+    EXECUTE 'CREATE POLICY "auth_all_facilities" ON public.port_facilities FOR ALL TO anon, authenticated USING (true) WITH CHECK (true)';
+    EXECUTE 'DROP TRIGGER IF EXISTS set_facility_stamp ON public.port_facilities';
+    EXECUTE 'CREATE TRIGGER set_facility_stamp BEFORE INSERT OR UPDATE ON public.port_facilities FOR EACH ROW EXECUTE FUNCTION public.trg_set_operator_stamp()';
+  END IF;
+END $$;
 
 DO $$
 BEGIN
@@ -26,7 +53,6 @@ BEGIN
 END $$;
 
 ALTER TABLE public.ports ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.port_facilities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inspections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vessels_annual_stats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
@@ -34,9 +60,6 @@ ALTER TABLE public.gisis_import_log ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "auth_all_ports" ON public.ports;
 CREATE POLICY "auth_all_ports" ON public.ports FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "auth_all_facilities" ON public.port_facilities;
-CREATE POLICY "auth_all_facilities" ON public.port_facilities FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "auth_all_inspections" ON public.inspections;
 CREATE POLICY "auth_all_inspections" ON public.inspections FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
@@ -52,21 +75,5 @@ CREATE POLICY "auth_delete_audit" ON public.audit_log FOR DELETE TO anon, authen
 
 DROP POLICY IF EXISTS "auth_rw_gisis_log" ON public.gisis_import_log;
 CREATE POLICY "auth_rw_gisis_log" ON public.gisis_import_log FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE OR REPLACE FUNCTION public.trg_set_operator_stamp()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE jwt_email text;
-BEGIN
-  jwt_email := COALESCE(auth.jwt() ->> 'email', NULL);
-  NEW.updated_at := now();
-  IF jwt_email IS NOT NULL THEN NEW.updated_by := jwt_email; END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS set_facility_stamp ON public.port_facilities;
-CREATE TRIGGER set_facility_stamp
-  BEFORE INSERT OR UPDATE ON public.port_facilities
-  FOR EACH ROW EXECUTE FUNCTION public.trg_set_operator_stamp();
 
 NOTIFY pgrst, 'reload schema';
